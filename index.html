@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trip tracker</title>
+<meta name="description" content="Delivery driver trip tracker: NFC-started trips, GPS mileage, time on the job, earnings and a daily goal ring, with spreadsheet export.">
+<meta name="theme-color" content="#141517">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#d4d6da,#2c2f33);--acc:#ff4f00;--ok:#1f9d55;--track:light-dark(#d9dbdf,#2a2d31)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left)}
+main{max-width:640px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:12px;padding:16px 0 8px}
+header h1{font-size:22px;line-height:1.1;margin:0;font-weight:700;flex:1}
+header small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+button{font:inherit;font-weight:500;border:0;border-radius:12px;min-height:44px;padding:10px 16px;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ghost{background:none}
+button.danger{color:#d12;border-color:#d12;background:none}
+input{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:12px}
+label input{margin-top:4px;color:var(--ink)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--track);padding:4px;border-radius:14px;margin:4px 0 16px}
+.tabs button{border:0;background:none;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--card);box-shadow:0 1px 2px #0002}
+.card{background:var(--card);border-radius:20px;padding:20px;margin-bottom:14px}
+.hero{display:grid;justify-items:center;gap:14px;padding:24px 20px}
+.ring{position:relative;width:min(68vw,250px);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:16}
+.ring .tr{stroke:var(--track)}
+.ring .pg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.ring.done .pg{stroke:var(--ok)}
+.ring .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-size:44px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}
+.ring span{color:var(--mute);font-size:15px}
+#togo{font-size:16px;color:var(--mute);margin:0;text-align:center}
+#togo strong{color:var(--ink)}
+#tripBtn{width:100%;min-height:64px;font-size:20px;border-radius:16px}
+.live{display:none;width:100%;text-align:center;border:2px solid var(--acc);border-radius:16px;padding:12px}
+.live.on{display:block}
+.live b{font-size:34px;font-variant-numeric:tabular-nums;line-height:1.1;display:block}
+.live span{color:var(--mute);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border-radius:16px;padding:14px 16px}
+.stat span{display:block;font-size:14px;color:var(--mute)}
+.stat b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+h2{font-size:18px;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>*{flex:1 1 auto}
+.trips{list-style:none;margin:0;padding:0}
+.trips li{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.trips li:first-child{border-top:0}
+.trips .t{flex:1}
+.trips .t div{font-size:13px;color:var(--mute)}
+.trips .amt{font-weight:700;font-variant-numeric:tabular-nums;font-size:18px}
+.trips .need{color:var(--acc);font-size:14px;font-weight:500}
+.muted{color:var(--mute);font-size:14px}
+.gps{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.gps i{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.gps.ok i{background:var(--ok)}.gps.bad i{background:#d12}
+.odo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.banner{background:var(--ink);color:var(--bg);border-radius:16px;padding:16px;margin-bottom:14px}
+.banner p{margin:0 0 10px}
+.banner button{background:var(--bg);color:var(--ink);border:0}
+.day{border-top:1px solid var(--line);padding:12px 0}
+.day:first-child{border-top:0}
+.day summary{display:flex;gap:10px;align-items:baseline;cursor:pointer;list-style:none;min-height:44px;align-items:center}
+.day summary::-webkit-details-marker{display:none}
+.day summary b{flex:1}
+.day summary span{font-variant-numeric:tabular-nums;font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,420px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000a}
+dialog h3{margin:0 0 4px;font-size:20px}
+dialog p{margin:0 0 14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:14px 20px;border-radius:14px;font-weight:500;transition:transform .3s;z-index:9;max-width:90vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Trip tracker<small id="today"></small></h1>
+    <button class="ghost" id="setBtn" aria-label="Settings">Settings</button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabToday" aria-selected="true">Today</button>
+    <button role="tab" id="tabHist" aria-selected="false">History &amp; export</button>
+  </div>
+
+  <section id="viewToday">
+    <div id="banner"></div>
+
+    <div class="card hero">
+      <div class="ring" id="ring">
+        <svg viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="88"/><circle class="pg" id="pg" cx="100" cy="100" r="88"/></svg>
+        <div class="ctr"><b id="earn">$0</b><span id="goalTxt">of $125 goal</span></div>
+      </div>
+      <p id="togo"></p>
+      <div class="live" id="live"><span>Trip in progress</span><b id="liveTime">0:00</b><span id="liveMi">0.0 mi</span></div>
+      <button class="pri" id="tripBtn">Start trip</button>
+      <p class="muted" id="wnote" hidden style="margin:0;text-align:center"></p>
+      <div class="row" style="width:100%" id="gpsRow">
+        <span class="gps" id="gps"><i></i><span>GPS off</span></span>
+        <button class="ghost" id="shiftBtn" hidden>End shift</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span>Time on the job</span><b id="sJob">0:00</b><small id="sJobSub">Not on shift</small></div>
+      <div class="stat"><span>Miles driven</span><b id="sMi">0.0</b><small id="sMiSub">GPS</small></div>
+      <div class="stat"><span>Per hour</span><b id="sHr">$0</b><small id="sTrips">0 trips</small></div>
+      <div class="stat"><span>Per mile</span><b id="sPm">$0</b><small id="sTripTime">0:00 on trips</small></div>
+    </div>
+
+    <div class="card">
+      <h2>Today's trips</h2>
+      <ul class="trips" id="tripList"></ul>
+      <p class="muted" id="noTrips">No trips yet. Scan your tag or tap Start trip.</p>
+    </div>
+
+    <div class="card">
+      <h2>Odometer (optional)</h2>
+      <p class="muted" style="margin-top:0">Fill these in to use your odometer for the day's miles in place of GPS.</p>
+      <div class="odo">
+        <label>Start of day<input id="odoS" inputmode="decimal" placeholder="e.g. 48210"></label>
+        <label>End of day<input id="odoE" inputmode="decimal" placeholder="e.g. 48302"></label>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewHist" hidden>
+    <div class="card">
+      <h2>Export to a spreadsheet</h2>
+      <p class="muted" style="margin-top:0">Download a CSV file to open in Google Sheets or Excel, or copy rows and paste them into your sheet.</p>
+      <div class="row" style="margin-bottom:8px">
+        <button class="dark" id="dlSum">Download daily summary</button>
+        <button id="dlTrips">Download all trips</button>
+      </div>
+      <div class="row">
+        <button id="cpSum">Copy summary rows</button>
+        <button id="cpTrips">Copy trip rows</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Past days</h2>
+      <div id="days"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="earnDlg">
+  <div id="earnForm">
+    <h3 id="earnTitle">Trip complete</h3>
+    <p class="muted" id="earnMeta"></p>
+    <div class="two">
+      <label>Pay ($)<input id="fPay" inputmode="decimal" placeholder="0.00"></label>
+      <label>Tip ($)<input id="fTip" inputmode="decimal" placeholder="0.00"></label>
+    </div>
+    <div class="two">
+      <label>Miles<input id="fMi" inputmode="decimal"></label>
+      <label>Store / note<input id="fNote" placeholder="Optional"></label>
+    </div>
+    <div class="row">
+      <button type="button" class="danger" id="fDel">Delete</button>
+      <button type="button" class="ghost" id="fLater">Later</button>
+      <button type="button" class="pri" id="fSave">Save</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="setDlg">
+  <div id="setForm">
+    <h3>Settings</h3>
+    <label>Daily goal ($)<input id="fGoal" inputmode="decimal"></label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="fWake" style="width:22px;min-height:22px;margin:0"> Keep screen awake on shift (helps GPS)</label>
+    <h3 style="font-size:16px;margin-top:18px">NFC tag link</h3>
+    <p class="muted">Write this link to your tag. Scanning it starts a trip, and scanning again ends it.</p>
+    <input id="nfcUrl" readonly>
+    <div class="row" style="margin:8px 0 16px">
+      <button type="button" id="cpUrl">Copy link</button>
+      <button type="button" id="wrNfc" hidden>Write to tag</button>
+    </div>
+    <div id="wSet" hidden><h3 style="font-size:16px">Widget</h3>
+    <p class="muted">This page shows the data your Home Screen widget sends when you tap its ring.</p>
+    <div class="row" style="margin-bottom:16px"><button type="button" id="wOff">Use this page's own tracker</button></div></div>
+    <h3 style="font-size:16px">Backup</h3>
+    <p class="muted">Data lives on this phone only. Back it up now and then.</p>
+    <div class="row" style="margin-bottom:16px">
+      <button type="button" id="bkDl">Download backup</button>
+      <button type="button" id="bkUp">Restore backup</button>
+      <input type="file" id="bkFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="row"><button type="button" class="pri" id="setDone">Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="askDlg">
+  <div>
+    <h3 id="askT"></h3>
+    <p id="askP" class="muted"></p>
+    <div class="row"><button type="button" class="ghost" id="askNo">Cancel</button><button type="button" class="pri" id="askYes">OK</button></div>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+const KEY = 'tripTracker.v1';
+const TAB = Math.random().toString(36).slice(2);
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const dk = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const money = n => '$' + (Math.round(n * 100) / 100).toFixed(n % 1 ? 2 : 0);
+const money2 = n => '$' + n.toFixed(2);
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; };
+const hm = ms => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
+const hms = ms => { const s = Math.floor(ms / 1000); return (s >= 3600 ? Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + pad(s % 60); };
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const prettyDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
+
+/* ---------- state ---------- */
+function fresh() { return { settings: { goal: 125, wake: true }, days: {}, active: { session: null, trip: null, last: null, owner: null } }; }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.days) return s; } catch (e) {}
+  return fresh();
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function day(k = dk()) { return S.days[k] ??= { trips: [], sessions: [], miles: 0, odoStart: null, odoEnd: null, exported: false }; }
+
+/* ---------- dialogs ---------- */
+function openDlg(d) { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } }
+function closeDlg(d) { try { d.close(); } catch (e) { d.removeAttribute('open'); } }
+function nav(a, b, url) { try { history.replaceState(a, b, url); } catch (e) {} }
+function ask(title, text, yes = 'OK') {
+  return new Promise(res => {
+    const d = $('askDlg');
+    $('askT').textContent = title; $('askP').textContent = text; $('askYes').textContent = yes;
+    const done = v => { $('askYes').onclick = $('askNo').onclick = d.oncancel = null; closeDlg(d); res(v); };
+    $('askYes').onclick = () => done(true); $('askNo').onclick = () => done(false);
+    d.oncancel = e => { e.preventDefault(); done(false); };
+    openDlg(d);
+  });
+}
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+function buzz(p) { try { navigator.vibrate?.(p); } catch (e) {} }
+
+/* ---------- shift & trips ---------- */
+function startSession() {
+  if (S.active.session) return;
+  S.active.session = { start: Date.now() };
+  S.active.last = null;
+  claimGps();
+}
+function closeSession(end = Date.now()) {
+  const s = S.active.session; if (!s) return;
+  day(dk(new Date(s.start))).sessions.push({ start: s.start, end });
+  S.active.session = null; S.active.last = null;
+}
+function startTrip() {
+  startSession();
+  S.active.trip = { id: Date.now().toString(36), start: Date.now(), miles: 0 };
+  save(); startGps(); wake(); render();
+  buzz(80); toast('Trip started');
+}
+function endTrip() {
+  const t = S.active.trip; if (!t) return;
+  const rec = { id: t.id, start: t.start, end: Date.now(), miles: +t.miles.toFixed(2), pay: null, tip: null, note: '' };
+  day(dk(new Date(t.start))).trips.push(rec);
+  S.active.trip = null;
+  save(); render(); buzz([60, 60, 60]);
+  openTrip(dk(new Date(t.start)), rec.id, true);
+}
+async function endShift() {
+  if (S.active.trip) {
+    if (!await ask('End shift?', 'A trip is still running. It will be ended first.', 'End trip and shift')) return;
+    endTrip();
+  } else if (!await ask('End shift?', 'This stops the job clock and GPS mileage until your next trip.', 'End shift')) return;
+  closeSession(); save(); stopGps(); unwake(); render(); toast('Shift ended');
+}
+async function tripButton() { S.active.trip ? endTrip() : startTrip(); }
+function handleScan() {
+  const t = S.active.trip;
+  if (t && Date.now() - t.start < 45000) { toast('Trip just started. Tap End trip to stop it.'); return; }
+  t ? endTrip() : startTrip();
+}
+
+/* split a shift that runs past midnight so each day gets its own hours */
+function rollMidnight() {
+  const s = S.active.session; if (!s) return;
+  const now = new Date();
+  if (dk(new Date(s.start)) !== dk(now)) {
+    const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    day(dk(new Date(s.start))).sessions.push({ start: s.start, end: mid });
+    s.start = mid; save();
+  }
+}
+
+/* ---------- GPS mileage ---------- */
+let watch = null, gpsState = 'off';
+function claimGps() { S.active.owner = TAB; }
+function hav(a, b) {
+  const R = 3958.8, r = x => x * Math.PI / 180;
+  const dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function onPos(p) {
+  gpsState = 'ok'; renderGps();
+  if (!S.active.session || S.active.owner !== TAB) return;
+  const c = p.coords; if (c.accuracy > 60) return;
+  const pt = { lat: c.latitude, lon: c.longitude, t: p.timestamp || Date.now() };
+  const last = S.active.last;
+  if (!last) { S.active.last = pt; save(); return; }
+  const d = hav(last, pt);
+  if (d < 0.012) return;                         // ignore jitter under ~20 m
+  const hrs = Math.max((pt.t - last.t) / 3.6e6, 1 / 3600);
+  if (d / hrs > 100) { S.active.last = pt; save(); return; } // impossible jump, re-anchor
+  day().miles += d;
+  if (S.active.trip) S.active.trip.miles += d;
+  S.active.last = pt; save(); renderNumbers();
+}
+function onErr(e) { gpsState = e.code === 1 ? 'denied' : 'bad'; renderGps(); }
+function startGps() {
+  if (S.settings.widget) return;
+  if (watch !== null || !navigator.geolocation || !S.active.session) return;
+  gpsState = 'wait'; renderGps();
+  watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
+}
+function stopGps() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; gpsState = 'off'; renderGps(); }
+function renderGps() {
+  const g = $('gps'), txt = { off: 'GPS off', wait: 'Finding GPS…', ok: 'GPS tracking miles', bad: 'Weak GPS signal', denied: 'Location blocked: allow it in settings' }[gpsState];
+  g.className = 'gps ' + (gpsState === 'ok' ? 'ok' : (gpsState === 'bad' || gpsState === 'denied') ? 'bad' : '');
+  g.lastElementChild.textContent = txt;
+}
+
+/* ---------- screen wake ---------- */
+let lock = null;
+async function wake() { if (S.settings.widget || !S.settings.wake || !S.active.session || lock) return; try { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => lock = null); } catch (e) {} }
+function unwake() { try { lock?.release(); } catch (e) {} lock = null; }
+
+/* ---------- numbers ---------- */
+function totals(k) {
+  const d = S.days[k] || { trips: [], sessions: [], miles: 0 };
+  const now = Date.now(), a = S.active;
+  let job = d.sessions.reduce((s, x) => s + (x.end - x.start), 0);
+  if (a.session && dk(new Date(a.session.start)) === k) job += now - a.session.start;
+  let tripMs = d.trips.reduce((s, x) => s + (x.end - x.start), 0);
+  if (a.trip && dk(new Date(a.trip.start)) === k) tripMs += now - a.trip.start;
+  const pay = d.trips.reduce((s, x) => s + (x.pay || 0), 0);
+  const tip = d.trips.reduce((s, x) => s + (x.tip || 0), 0);
+  const odo = d.odoStart != null && d.odoEnd != null && d.odoEnd >= d.odoStart ? d.odoEnd - d.odoStart : null;
+  const miles = odo ?? d.miles;
+  const earn = pay + tip, n = d.trips.length;
+  return { job, tripMs, pay, tip, earn, miles, gpsMiles: d.miles, odo, n, perHr: job > 6e4 ? earn / (job / 3.6e6) : 0, perMi: miles > .1 ? earn / miles : 0, odoStart: d.odoStart, odoEnd: d.odoEnd };
+}
+
+const C = 2 * Math.PI * 88;
+function renderNumbers() {
+  const k = dk(), t = totals(k), goal = S.settings.goal || 125, a = S.active;
+  const frac = Math.min(t.earn / goal, 1);
+  $('pg').style.strokeDasharray = C;
+  $('pg').style.strokeDashoffset = C * (1 - frac);
+  $('ring').classList.toggle('done', t.earn >= goal);
+  $('earn').textContent = money(t.earn);
+  $('goalTxt').textContent = `of ${money(goal)} goal`;
+  $('togo').innerHTML = t.earn >= goal ? `<strong>Goal reached.</strong> ${money2(t.earn - goal)} over.` : `<strong>${money2(goal - t.earn)}</strong> to go · resets at midnight`;
+  $('sJob').textContent = hm(t.job);
+  $('sJobSub').textContent = a.session ? 'On shift since ' + clock(a.session.start) : 'Not on shift';
+  $('sMi').textContent = t.miles.toFixed(1);
+  $('sMiSub').textContent = t.odo != null ? `Odometer (GPS ${t.gpsMiles.toFixed(1)})` : 'GPS';
+  $('sHr').textContent = money2(t.perHr);
+  $('sPm').textContent = money2(t.perMi);
+  $('sTrips').textContent = `${t.n} trip${t.n === 1 ? '' : 's'}` + (t.n ? ` · ${money2(t.earn / t.n)} avg` : '');
+  $('sTripTime').textContent = hm(t.tripMs) + ' on trips';
+  $('live').classList.toggle('on', !!a.trip);
+  if (a.trip) { $('liveTime').textContent = hms(Date.now() - a.trip.start); $('liveMi').textContent = a.trip.miles.toFixed(1) + ' mi'; }
+}
+function render() {
+  const k = dk(), d = S.days[k], a = S.active;
+  $('today').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  $('tripBtn').textContent = a.trip ? 'End trip' : 'Start trip';
+  $('tripBtn').className = a.trip ? 'dark' : 'pri';
+  const W = !!S.settings.widget;
+  $('shiftBtn').hidden = !a.session || W;
+  $('tripBtn').hidden = W; $('gpsRow').hidden = W; $('wnote').hidden = !W;
+  if (W) $('wnote').textContent = `From your widget at ${S.synced ? new Date(S.synced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—'}. Start and end trips, and add pay, on the widget.`;
+  const trips = (d?.trips || []).slice().reverse();
+  $('noTrips').hidden = trips.length > 0;
+  $('tripList').innerHTML = trips.map(t => `<li data-id="${esc(t.id)}"><div class="t">${clock(t.start)}–${clock(t.end)}${t.note ? ' · ' + esc(t.note) : ''}<div>${hm(t.end - t.start)} · ${t.miles.toFixed(1)} mi${t.tip ? ' · tip ' + money2(t.tip) : ''}</div></div>${t.pay == null && t.tip == null ? '<span class="need">Add pay</span>' : `<span class="amt">${money2((t.pay || 0) + (t.tip || 0))}</span>`}</li>`).join('');
+  if (document.activeElement !== $('odoS')) $('odoS').value = d?.odoStart ?? '';
+  if (document.activeElement !== $('odoE')) $('odoE').value = d?.odoEnd ?? '';
+  renderNumbers(); renderGps(); renderBanner();
+  if (!$('viewHist').hidden) renderHist();
+}
+
+/* ---------- trip editor ---------- */
+let editing = null;
+function openTrip(k, id, justEnded) {
+  const t = S.days[k]?.trips.find(x => x.id === id); if (!t) return;
+  editing = { k, id };
+  $('earnTitle').textContent = justEnded ? 'Trip complete' : 'Edit trip';
+  $('earnMeta').textContent = `${prettyDay(k)} · ${clock(t.start)}–${clock(t.end)} · ${hm(t.end - t.start)}`;
+  $('fPay').value = t.pay ?? ''; $('fTip').value = t.tip ?? '';
+  $('fMi').value = t.miles.toFixed(1); $('fNote').value = t.note || '';
+  $('fDel').hidden = justEnded; $('fLater').hidden = !justEnded;
+  openDlg($('earnDlg'));
+  if (justEnded) setTimeout(() => $('fPay').focus(), 50);
+}
+function saveTrip() {
+  const t = editing && S.days[editing.k]?.trips.find(x => x.id === editing.id);
+  if (t) {
+    t.pay = num($('fPay').value); t.tip = num($('fTip').value);
+    const m = num($('fMi').value); if (m != null) t.miles = m;
+    t.note = $('fNote').value.trim();
+    save();
+    if ((t.pay || 0) + (t.tip || 0) > 0) buzz(40);
+  }
+  closeDlg($('earnDlg')); render();
+}
+$('fSave').onclick = saveTrip;
+$('earnForm').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveTrip(); } });
+$('fLater').onclick = () => { closeDlg($('earnDlg')); toast('Tap the trip any time to add pay'); };
+$('fDel').onclick = async () => {
+  const { k, id } = editing; closeDlg($('earnDlg'));
+  if (await ask('Delete this trip?', 'Its time, miles and earnings are removed.', 'Delete')) {
+    S.days[k].trips = S.days[k].trips.filter(x => x.id !== id); save(); render();
+  }
+};
+function listClick(e, k) { if (S.settings.widget && e.target.closest('li[data-id]')) { toast('Change pay on the widget: tap the trip there'); return; } const li = e.target.closest('li[data-id]'); if (li) openTrip(k ?? li.closest('[data-day]')?.dataset.day ?? dk(), li.dataset.id); }
+$('tripList').addEventListener('click', e => listClick(e, dk()));
+
+/* ---------- odometer ---------- */
+for (const [id, f] of [['odoS', 'odoStart'], ['odoE', 'odoEnd']]) $(id).addEventListener('change', e => { day()[f] = num(e.target.value); save(); renderNumbers(); });
+
+/* ---------- export ---------- */
+const SUM_H = ['Date', 'Trips', 'Hours on job', 'Hours on trips', 'Miles', 'Miles source', 'Pay', 'Tips', 'Total earnings', 'Per hour', 'Per mile', 'Per trip', 'Odometer start', 'Odometer end'];
+const TRIP_H = ['Date', 'Start', 'End', 'Minutes', 'Miles', 'Pay', 'Tip', 'Total', 'Store / note'];
+const r2 = n => Math.round(n * 100) / 100;
+function sumRow(k) { const t = totals(k); return [k, t.n, r2(t.job / 3.6e6), r2(t.tripMs / 3.6e6), r2(t.miles), t.odo != null ? 'Odometer' : 'GPS', r2(t.pay), r2(t.tip), r2(t.earn), r2(t.perHr), r2(t.perMi), t.n ? r2(t.earn / t.n) : 0, t.odoStart ?? '', t.odoEnd ?? '']; }
+function tripRows(k) { return (S.days[k]?.trips || []).map(t => [k, clock(t.start), clock(t.end), Math.round((t.end - t.start) / 6e4), r2(t.miles), t.pay ?? '', t.tip ?? '', r2((t.pay || 0) + (t.tip || 0)), t.note || '']); }
+const keys = () => Object.keys(S.days).filter(k => S.days[k].trips.length || S.days[k].sessions.length).sort();
+const csv = rows => rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\r\n');
+const tsv = rows => rows.map(r => r.map(v => String(v).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+function download(name, text, type = 'text/csv') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); toast(`${what} copied. Paste into your sheet.`); }
+  catch (e) { toast('Copy was blocked. Use Download instead.'); }
+}
+function markExported(ks) { ks.forEach(k => S.days[k] && (S.days[k].exported = true)); save(); renderBanner(); }
+$('dlSum').onclick = () => { const ks = keys(); download('daily-summary.csv', csv([SUM_H, ...ks.map(sumRow)])); markExported(ks); };
+$('dlTrips').onclick = () => { const ks = keys(); download('all-trips.csv', csv([TRIP_H, ...ks.flatMap(tripRows)])); markExported(ks); };
+$('cpSum').onclick = () => { const ks = keys(); copy(tsv([SUM_H, ...ks.map(sumRow)]), 'Summary'); markExported(ks); };
+$('cpTrips').onclick = () => { const ks = keys(); copy(tsv([TRIP_H, ...ks.flatMap(tripRows)]), 'Trips'); markExported(ks); };
+
+/* yesterday wrap-up banner */
+function renderBanner() {
+  const k = keys().filter(x => x < dk() && !S.days[x].exported && S.days[x].trips.length).pop();
+  const b = $('banner');
+  if (!k) { b.innerHTML = ''; return; }
+  const t = totals(k);
+  b.innerHTML = `<div class="banner"><p><b>${esc(prettyDay(k))} wrap-up:</b> ${money2(t.earn)} from ${t.n} trip${t.n === 1 ? "" : "s"}, ${hm(t.job)} on the job, ${t.miles.toFixed(1)} mi.</p><div class="row"><button data-a="cp">Copy row for sheet</button><button data-a="dl">Download day</button><button data-a="x">Dismiss</button></div></div>`;
+  b.onclick = e => {
+    const a = e.target.dataset.a; if (!a) return;
+    if (a === 'cp') copy(tsv([sumRow(k)]), 'Day summary');
+    if (a === 'dl') download(`trips-${k}.csv`, csv([SUM_H, sumRow(k), [], TRIP_H, ...tripRows(k)]));
+    markExported([k]);
+  };
+}
+
+/* history */
+function renderHist() {
+  const ks = keys().reverse();
+  $('days').innerHTML = ks.length ? ks.map(k => {
+    const t = totals(k);
+    return `<details class="day" data-day="${k}"><summary><b>${esc(prettyDay(k))}</b><span>${money2(t.earn)}</span></summary>
+      <p class="muted">${t.n} trip${t.n === 1 ? "" : "s"} · ${hm(t.job)} on job · ${hm(t.tripMs)} on trips · ${t.miles.toFixed(1)} mi · ${money2(t.perHr)}/hr · ${money2(t.perMi)}/mi</p>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Min</th><th>Mi</th><th>Pay</th><th>Tip</th><th>Total</th></tr></thead><tbody>
+      ${(S.days[k].trips).map(x => `<tr><td>${clock(x.start)}</td><td>${Math.round((x.end - x.start) / 6e4)}</td><td>${x.miles.toFixed(1)}</td><td>${x.pay != null ? money2(x.pay) : '–'}</td><td>${x.tip != null ? money2(x.tip) : '–'}</td><td>${money2((x.pay || 0) + (x.tip || 0))}</td></tr>`).join('')}
+      </tbody></table></div>
+      <ul class="trips" hidden></ul>
+      <div class="row" style="margin-top:10px"><button data-a="cp" data-k="${k}">Copy day row</button><button data-a="dl" data-k="${k}">Download day</button><button data-a="ed" data-k="${k}">Edit trips</button></div></details>`;
+  }).join('') : '<p class="muted">No days logged yet.</p>';
+}
+$('days').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]');
+  if (b) {
+    const k = b.dataset.k;
+    if (b.dataset.a === 'cp') { copy(tsv([sumRow(k)]), 'Day summary'); markExported([k]); }
+    if (b.dataset.a === 'dl') { download(`trips-${k}.csv`, csv([SUM_H, sumRow(k), [], TRIP_H, ...tripRows(k)])); markExported([k]); }
+    if (b.dataset.a === 'ed') {
+      const ul = b.closest('details').querySelector('ul');
+      ul.hidden = !ul.hidden;
+      ul.innerHTML = S.days[k].trips.map(t => `<li data-id="${esc(t.id)}"><div class="t">${clock(t.start)}–${clock(t.end)}${t.note ? ' · ' + esc(t.note) : ''}<div>Tap to edit</div></div><span class="amt">${money2((t.pay || 0) + (t.tip || 0))}</span></li>`).join('');
+    }
+    return;
+  }
+  listClick(e);
+});
+
+/* ---------- tabs ---------- */
+function show(h) {
+  const hist = h === 'history';
+  $('viewToday').hidden = hist; $('viewHist').hidden = !hist;
+  $('tabToday').setAttribute('aria-selected', !hist); $('tabHist').setAttribute('aria-selected', hist);
+  if (hist) renderHist();
+}
+$('tabToday').onclick = () => { nav(null, '', location.pathname); show(''); };
+$('tabHist').onclick = () => { nav(null, '', location.pathname + '#history'); show('history'); };
+
+/* ---------- settings ---------- */
+const tagUrl = () => location.origin + location.pathname + '?nfc=1';
+$('setBtn').onclick = () => {
+  $('fGoal').value = S.settings.goal; $('fWake').checked = S.settings.wake;
+  $('wSet').hidden = !S.settings.widget;
+  $('nfcUrl').value = tagUrl(); $('wrNfc').hidden = !('NDEFReader' in window);
+  openDlg($('setDlg'));
+};
+$('setDone').onclick = () => {
+  const g = num($('fGoal').value); if (g > 0) S.settings.goal = g;
+  S.settings.wake = $('fWake').checked; save();
+  S.settings.wake ? wake() : unwake();
+  closeDlg($('setDlg')); render();
+};
+$('wOff').onclick = () => { S.settings.widget = false; S.active = { session: null, trip: null, last: null, owner: null }; save(); closeDlg($('setDlg')); render(); toast('Using this page\'s tracker'); };
+$('cpUrl').onclick = () => copy(tagUrl(), 'Link');
+$('wrNfc').onclick = async () => {
+  try { toast('Hold your phone to the tag…'); await new NDEFReader().write({ records: [{ recordType: 'url', data: tagUrl() }] }); toast('Tag written. Scan it to start a trip.'); }
+  catch (e) { toast('Could not write the tag: ' + e.message); }
+};
+$('bkDl').onclick = () => download(`trip-tracker-backup-${dk()}.json`, JSON.stringify(S), 'application/json');
+$('bkUp').onclick = () => $('bkFile').click();
+$('bkFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!d.days) throw 0;
+    if (!await ask('Restore backup?', 'This replaces everything on this phone with the backup.', 'Restore')) return;
+    S = d; save(); closeDlg($('setDlg')); render(); toast('Backup restored');
+  } catch (err) { toast('That file is not a tracker backup'); }
+  e.target.value = '';
+};
+
+/* ---------- wiring ---------- */
+$('tripBtn').onclick = tripButton;
+$('shiftBtn').onclick = endShift;
+addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    S = load();
+    if (S.active.session) { claimGps(); save(); startGps(); wake(); }
+    render();
+  }
+});
+
+let lastKey = dk();
+setInterval(() => {
+  rollMidnight();
+  if (dk() !== lastKey) { lastKey = dk(); render(); toast('New day: goal ring reset'); }
+  else renderNumbers();
+}, 1000);
+
+/* The widget opens #w=<data>: its last days of trips, the running shift and trip, and the goal */
+function importWidget(h) {
+  let p; try { p = JSON.parse(decodeURIComponent(h.slice(3))); } catch (e) { return false; }
+  if (!p || typeof p.d !== 'object') return false;
+  for (const [k, v] of Object.entries(p.d)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(v)) continue;
+    const [job, mi, trips] = v, old = S.days[k] || {};
+    const list = (Array.isArray(trips) ? trips : []).map(([st, en, m, pay]) => {
+      const id = 'w' + Number(st).toString(36);
+      return { id, start: st * 1000, end: en * 1000, miles: +m || 0, pay: pay ? +pay : null, tip: null, note: (old.trips || []).find(x => x.id === id)?.note || '' };
+    });
+    const at = list.length ? list[0].start : new Date(k + 'T00:00').getTime();
+    S.days[k] = { trips: list, sessions: job > 0 ? [{ start: at, end: at + +job }] : [], miles: +mi || 0, odoStart: old.odoStart ?? null, odoEnd: old.odoEnd ?? null, exported: !!old.exported };
+  }
+  S.active = { session: p.sh ? { start: p.sh * 1000 } : null, trip: p.tr ? { id: 'live', start: p.tr[0] * 1000, miles: +p.tr[1] || 0 } : null, last: null, owner: null };
+  if (+p.g > 0) S.settings.goal = +p.g;
+  S.settings.widget = true; S.synced = Date.now(); save();
+  return true;
+}
+if (location.hash.startsWith('#w=')) { const ok = importWidget(location.hash); nav(null, '', location.pathname); if (ok) setTimeout(() => toast('Updated from your widget'), 300); }
+
+/* NFC tag opens ?nfc=1 */
+const q = new URLSearchParams(location.search);
+if (q.has('nfc')) { nav(null, '', location.pathname); }
+rollMidnight();
+if (S.active.session) { claimGps(); save(); startGps(); wake(); }
+show(location.hash === '#history' ? 'history' : '');
+render();
+if (q.has('nfc') && !S.settings.widget) handleScan();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
